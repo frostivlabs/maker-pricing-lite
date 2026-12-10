@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frostiv Maker Pricing __TITLE__</title>
+<style>
+:root{--ice:#e8f4fb;--frost:#bfe3f5;--sky:#4aa8d8;--deep:#0f4c75;--ink:#12303f;--mute:#5c7b8c;--line:#cfe5f1;--bg:#f6fbfe;--warn:#b4531d}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 -apple-system,Segoe UI,Inter,Roboto,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--ice),var(--bg) 280px) no-repeat,var(--bg)}
+header{display:flex;align-items:center;gap:12px;padding:16px 24px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;color:var(--deep)}
+header .tag{background:var(--deep);color:#fff;border-radius:99px;padding:2px 10px;font-size:12px}
+header .sp{flex:1}
+main{display:grid;grid-template-columns:__COLS__;gap:16px;padding:0 24px 40px;max-width:1280px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 0 #fff inset,0 6px 18px rgba(15,76,117,.06)}
+.card h2{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 2px}
+input,select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink);background:#fff}
+input:focus,select:focus{outline:2px solid var(--frost);border-color:var(--sky)}
+.row{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
+.row3{display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
+.mat{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:6px}
+button{font:inherit;border:1px solid var(--sky);background:var(--sky);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.ghost{background:#fff;color:var(--deep);border-color:var(--line)}
+button.x{padding:4px 9px}
+button:hover{filter:brightness(.96)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td.price{font-weight:700;color:var(--deep);font-size:16px}
+.bad{color:var(--warn)}.good{color:#1c7a4b}
+.note{font-size:12px;color:var(--mute)}
+.banner{background:var(--ice);border:1px dashed var(--sky);border-radius:12px;padding:10px 14px;margin:0 24px 14px;max-width:1232px}
+.lib button.item{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);margin-bottom:6px}
+.lib button.item.on{border-color:var(--sky);background:var(--ice)}
+.sheet{display:none}
+@media print{body{background:#fff}header,main,.banner{display:none!important}.sheet{display:block}.sheet h1{color:#000}.sheet table{font-size:12px}}
+</style>
+</head>
+<body>
+<header><h1>Frostiv Maker Pricing</h1><span class="tag">__EDITION_LABEL__</span><span class="sp"></span><span class="note" id="saveNote"></span></header>
+__BANNER__
+<main>
+__LIB__
+<section class="card" id="editor"></section>
+<section class="card" id="results"></section>
+</main>
+<div class="sheet" id="sheet"></div>
+<script>
+/*__CORE__*/
+(function(){
+'use strict';
+var EDITION='__EDITION__';
+var FULL=EDITION==='full';
+var KEY='frostiv-maker-pricing-v1';
+var LITE_CH=['etsy','cash'];
+
+function blank(){return {id:String(Date.now()+Math.random()),name:'New product',materials:[{name:'Material',qty:1,unitCost:0}],hours:0.5,hourlyRate:15,packaging:0,shipCost:0,shipCharged:0,overheadPct:0,batchSize:1,batchSetup:0};}
+var state={products:[blank()],cur:0,margin:30,wage:25,ending:'0.99',channels:JSON.parse(JSON.stringify(MP.CHANNELS))};
+if(FULL){try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.products&&s.products.length){state=s;}}catch(e){}}
+function save(){if(!FULL)return;try{localStorage.setItem(KEY,JSON.stringify(state));document.getElementById('saveNote').textContent='Saved on this device';}catch(e){document.getElementById('saveNote').textContent='Could not save (private mode?)';}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(v){return v==null?'n/a':'$'+Number(v).toFixed(2);}
+function chKeys(){return FULL?Object.keys(state.channels):LITE_CH;}
+function cur(){return state.products[state.cur];}
+
+function renderLib(){
+  var el=document.getElementById('lib');if(!el)return;
+  var h='<h2>Products</h2>';
+  state.products.forEach(function(p,i){h+='<button class="item'+(i===state.cur?' on':'')+'" data-i="'+i+'">'+esc(p.name||'Untitled')+'</button>';});
+  h+='<div class="row"><button data-act="add">New</button><button class="ghost" data-act="dup">Duplicate</button></div>';
+  h+='<div class="row" style="margin-top:8px"><button class="ghost" data-act="del">Delete</button><button class="ghost" data-act="csvout">Export CSV</button></div>';
+  h+='<div class="row" style="margin-top:8px"><button class="ghost" data-act="csvin">Import CSV</button><button class="ghost" data-act="print">Print sheet</button></div>';
+  h+='<input type="file" id="file" accept=".csv,text/csv" style="display:none">';
+  el.innerHTML=h;
+}
+
+function renderEditor(){
+  var p=cur();var h='<h2>Your product</h2>';
+  h+='<label>Name</label><input data-f="name" value="'+esc(p.name)+'">';
+  h+='<label>Materials (per item)</label>';
+  p.materials.forEach(function(m,i){h+='<div class="mat"><input data-m="'+i+'" data-k="name" value="'+esc(m.name)+'" placeholder="Material"><input data-m="'+i+'" data-k="qty" type="number" step="any" min="0" value="'+esc(m.qty)+'" title="Quantity"><input data-m="'+i+'" data-k="unitCost" type="number" step="any" min="0" value="'+esc(m.unitCost)+'" title="Cost each"><button class="ghost x" data-rm="'+i+'">x</button></div>';});
+  h+='<button class="ghost" data-act="addmat">Add material</button><div class="note">Columns: name, quantity, cost each</div>';
+  h+='<div class="row"><div><label>Hours per item</label><input data-f="hours" type="number" step="any" min="0" value="'+esc(p.hours)+'"></div><div><label>Your hourly wage ($)</label><input data-f="hourlyRate" type="number" step="any" min="0" value="'+esc(p.hourlyRate)+'"></div></div>';
+  h+='<div class="row"><div><label>Packaging ($)</label><input data-f="packaging" type="number" step="any" min="0" value="'+esc(p.packaging)+'"></div><div><label>Overhead (%)</label><input data-f="overheadPct" type="number" step="any" min="0" value="'+esc(p.overheadPct)+'"></div></div>';
+  h+='<div class="row"><div><label>Shipping you pay ($)</label><input data-f="shipCost" type="number" step="any" min="0" value="'+esc(p.shipCost)+'"></div><div><label>Shipping buyer pays ($)</label><input data-f="shipCharged" type="number" step="any" min="0" value="'+esc(p.shipCharged)+'"></div></div>';
+  if(FULL){h+='<div class="row"><div><label>Batch size (items)</label><input data-f="batchSize" type="number" step="1" min="1" value="'+esc(p.batchSize)+'"></div><div><label>Batch setup cost ($)</label><input data-f="batchSetup" type="number" step="any" min="0" value="'+esc(p.batchSetup)+'"></div></div><div class="note">Setup cost (wick tools, screens, a test run) is split across the batch.</div>';}
+  document.getElementById('editor').innerHTML=h;
+}
+
+function renderResults(){
+  var p=cur(),c=MP.unitCost(p),keys=chKeys();
+  var h='<h2>Suggested prices</h2><div class="row3"><div><label>Target profit margin (%)</label><input id="margin" type="number" step="any" min="0" max="90" value="'+esc(state.margin)+'"></div><div><label>Hourly goal ($, optional)</label><input id="wage" type="number" step="any" min="0" value="'+esc(state.wage)+'"></div><div><label>Price ending</label><select id="ending"><option value="0.99">.99</option><option value="0.95">.95</option><option value="0">whole dollar</option><option value="none">exact</option></select></div></div>';
+  h+='<p class="note">Cost to make one: <b>'+money(c.total)+'</b> (materials '+money(c.materials)+', your time '+money(c.labor)+', packaging '+money(c.packaging)+(c.setup?', batch setup '+money(c.setup):'')+(c.overhead?', overhead '+money(c.overhead):'')+')</p>';
+  h+='<table><tr><th>Where you sell</th><th>Price</th><th>Fees</th><th>Profit</th><th>Margin</th><th>Per hour</th></tr>';
+  keys.forEach(function(k){
+    var ch=state.channels[k];
+    var m=MP.priceForMargin(p,ch,state.margin),w=MP.priceForHourly(p,ch,state.wage);
+    var raw=m==null?null:(w==null?m:Math.max(m,w));
+    var price=raw==null?null:(state.ending==='none'?raw:MP.charm(raw,Number(state.ending)));
+    if(price==null){h+='<tr><td>'+esc(ch.name)+'</td><td colspan="5" class="bad">Margin too high for these fees</td></tr>';return;}
+    var r=MP.profitAt(p,ch,price);
+    h+='<tr><td>'+esc(ch.name)+'</td><td class="price">'+money(price)+'</td><td>'+money(r.fees)+'</td><td class="'+(r.profit<0?'bad':'good')+'">'+money(r.profit)+'</td><td>'+Math.round(r.margin*100)+'%</td><td>'+(r.hourly==null?'n/a':money(r.hourly))+'</td></tr>';
+  });
+  h+='</table>';
+  h+='<p class="note">Price is the higher of your margin target and your hourly goal. Profit is what is left after paying yourself the wage above. Margin is profit as a share of everything the buyer pays, shipping included.</p>';
+  if(FULL){h+='<h2 style="margin-top:18px">Fee profiles (editable)</h2><table><tr><th>Channel</th><th>Percent %</th><th>Fixed $</th></tr>';
+    Object.keys(state.channels).forEach(function(k){var ch=state.channels[k];h+='<tr><td>'+esc(ch.name)+'</td><td><input data-ch="'+k+'" data-k="pct" type="number" step="any" min="0" value="'+esc(ch.pct)+'"></td><td><input data-ch="'+k+'" data-k="fixed" type="number" step="any" min="0" value="'+esc(ch.fixed)+'"></td></tr>';});
+    h+='</table><p class="note">Defaults are approximate and change over time. Check your marketplace fee page and adjust. Monthly plan fees are not included.</p>';
+  } else {
+    h+='<p class="note">Etsy rate is approximate (about 9.5% + $0.45). The full version has editable fee profiles for Shopify, Amazon Handmade and craft fairs.</p>';
+  }
+  document.getElementById('results').innerHTML=h;
+  document.getElementById('ending').value=state.ending;
+}
+
+function renderSheet(){
+  var keys=chKeys();var h='<h1>Price sheet</h1><p>Target margin '+esc(state.margin)+'%, hourly goal '+money(state.wage)+'</p><table><tr><th>Product</th><th>Cost</th>';
+  keys.forEach(function(k){h+='<th>'+esc(state.channels[k].name)+'</th>';});h+='</tr>';
+  state.products.forEach(function(p){h+='<tr><td>'+esc(p.name)+'</td><td>'+money(MP.unitCost(p).total)+'</td>';keys.forEach(function(k){var ch=state.channels[k],m=MP.priceForMargin(p,ch,state.margin),w=MP.priceForHourly(p,ch,state.wage);var raw=m==null?null:(w==null?m:Math.max(m,w));h+='<td>'+(raw==null?'n/a':money(state.ending==='none'?raw:MP.charm(raw,Number(state.ending))))+'</td>';});h+='</tr>';});
+  document.getElementById('sheet').innerHTML=h+'</table>';
+}
+
+function refresh(light){if(!light){renderLib();renderEditor();}renderResults();if(FULL)renderSheet();save();}
+function download(name,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
+
+document.addEventListener('input',function(e){
+  var t=e.target,p=cur();
+  if(t.dataset.f){p[t.dataset.f]=t.type==='number'?Number(t.value):t.value;refresh(true);if(t.dataset.f==='name'&&FULL)renderLib();}
+  else if(t.dataset.m!=null){var m=p.materials[+t.dataset.m];m[t.dataset.k]=t.type==='number'?Number(t.value):t.value;refresh(true);}
+  else if(t.dataset.ch){state.channels[t.dataset.ch][t.dataset.k]=Number(t.value);refresh(true);}
+  else if(t.id==='margin'){state.margin=Number(t.value);refresh(true);}
+  else if(t.id==='wage'){state.wage=Number(t.value);refresh(true);}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='ending'){state.ending=t.value;refresh(true);}
+  if(t.id==='file'&&t.files[0]){var fr=new FileReader();fr.onload=function(){var list=MP.productsFromCSV(String(fr.result));list.forEach(function(p){p.id=String(Date.now()+Math.random());state.products.push(p);});if(list.length)state.cur=state.products.length-list.length;refresh();};fr.readAsText(t.files[0]);t.value='';}
+});
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  if(t.dataset.i!=null){state.cur=+t.dataset.i;refresh();return;}
+  if(t.dataset.rm!=null){cur().materials.splice(+t.dataset.rm,1);refresh();return;}
+  var a=t.dataset.act;if(!a)return;
+  if(a==='addmat'){cur().materials.push({name:'Material',qty:1,unitCost:0});refresh();}
+  else if(a==='add'){state.products.push(blank());state.cur=state.products.length-1;refresh();}
+  else if(a==='dup'){var c=JSON.parse(JSON.stringify(cur()));c.id=String(Date.now()+Math.random());c.name+=' copy';state.products.push(c);state.cur=state.products.length-1;refresh();}
+  else if(a==='del'){if(state.products.length>1){state.products.splice(state.cur,1);state.cur=0;refresh();}}
+  else if(a==='csvout'){download('maker-pricing.csv',MP.toCSV(state.products,state.channels,state.margin));}
+  else if(a==='csvin'){document.getElementById('file').click();}
+  else if(a==='print'){window.print();}
+});
+refresh();
+})();
+</script>
+</body>
+</html>
